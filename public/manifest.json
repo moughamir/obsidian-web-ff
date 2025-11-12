@@ -8,7 +8,13 @@
   "options_page": "options.html",
 
   "background": {
-    "service_worker": "js/background.js"
+    "scripts": ["js/background.js"]
+  },
+
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "obsidian-web@example.com"
+    }
   },
 
   "sandbox": {

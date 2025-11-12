@@ -11,7 +11,8 @@
         "jsx": "react",
         "noImplicitReturns": true,
         "typeRoots": [ "node_modules/@types" ],
-	"skipLibCheck": true
+	"skipLibCheck": true,
+        "types": ["webextension-polyfill"]
     },
     "exclude": ["node_modules/**"]
 }

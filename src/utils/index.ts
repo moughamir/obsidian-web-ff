@@ -1,3 +1,4 @@
+import browser, { Storage } from "webextension-polyfill";
 import { v4 as uuid } from "uuid";
 
 import {
@@ -42,7 +43,7 @@ const HandlebarsCallbacks: Record<
 > = {};
 
 export async function getSyncSettings(
-  sync: chrome.storage.SyncStorageArea
+  sync: Storage.StorageArea
 ): Promise<ExtensionSyncSettings> {
   let settings = await sync.get(KnownSyncSettingKeys);
 
@@ -60,7 +61,7 @@ export async function getSyncSettings(
 }
 
 export async function getLocalSettings(
-  local: chrome.storage.LocalStorageArea
+  local: Storage.StorageArea
 ): Promise<ExtensionLocalSettings> {
   let settings = await local.get(KnownLocalSettingKeys);
 
@@ -78,14 +79,14 @@ export async function getLocalSettings(
 }
 
 export async function setContentCache(
-  local: chrome.storage.LocalStorageArea,
+  local: Storage.StorageArea,
   content: ContentCache
 ): Promise<void> {
   await local.set({ contentCache: content });
 }
 
 export async function getContentCache(
-  local: chrome.storage.LocalStorageArea
+  local: Storage.StorageArea
 ): Promise<ContentCache> {
   const cache = await local.get({ contentCache: {} });
   return cache.contentCache ?? {};
@@ -121,7 +122,7 @@ export async function sendBackgroundRequest(
 export async function sendBackgroundRequest(
   message: BackgroundRequest
 ): Promise<unknown> {
-  return await chrome.runtime.sendMessage(message);
+  return await browser.runtime.sendMessage(message);
 }
 
 export async function checkHasHostPermission(url: string): Promise<boolean> {

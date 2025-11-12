@@ -1,3 +1,4 @@
+import browser from "webextension-polyfill";
 import React, { useEffect, useMemo, useState } from "react";
 import ReactDOM from "react-dom";
 
@@ -245,17 +246,17 @@ const Options: React.FunctionComponent<Props> = ({ sandbox }) => {
     OnboardingStep[]
   >([]);
 
-  const browser = useMemo(detect, []);
+  const browserInfo = useMemo(detect, []);
 
   useEffect(() => {
     if (loaded) {
       // If we are *not* loaded, it means we're just in the process
       // of populating the form from stored settings.  If we are,
       // it means you've changed something.
-      chrome.storage.local.set({
+      browser.storage.local.set({
         url: apiUrl,
         apiKey,
-      } as ExtensionLocalSettings);
+      } as any);
       showSaveNotice();
     }
     async function handle() {
@@ -337,7 +338,7 @@ const Options: React.FunctionComponent<Props> = ({ sandbox }) => {
         },
         onboardedToVersion: onboardedToVersion,
       };
-      await chrome.storage.sync.set(syncSettings);
+      await browser.storage.sync.set(syncSettings as any);
       showSaveNotice();
     }
 
@@ -359,8 +360,8 @@ const Options: React.FunctionComponent<Props> = ({ sandbox }) => {
     // Restores select box and checkbox state using the preferences
     // stored in chrome.storage.
     async function handle() {
-      const syncSettings = await getSyncSettings(chrome.storage.sync);
-      const localSettings = await getLocalSettings(chrome.storage.local);
+      const syncSettings = await getSyncSettings(browser.storage.sync);
+      const localSettings = await getLocalSettings(browser.storage.local);
 
       setApiUrl(localSettings.url);
       setTempApiUrl(localSettings.url);
@@ -384,36 +385,28 @@ const Options: React.FunctionComponent<Props> = ({ sandbox }) => {
       // If we do not have access to all origins, we do not have sufficient
       // permissions for the messaging capabilities since we need to
       // inject the pop-up code into the page to show the message
-      chrome.permissions.contains(
-        {
-          permissions: ["scripting"],
-          origins: ["http://*/*", "https://*/*"],
-        },
-        (result) => {
-          if (!result) {
-            setSearchMatchAutoOpen("never");
-          }
-        }
-      );
+      const hasScripting = await browser.permissions.contains({
+        permissions: ["scripting"],
+        origins: ["http://*/*", "https://*/*"],
+      });
+      if (!hasScripting) {
+        setSearchMatchAutoOpen("never");
+      }
 
       // If we do not have "tabs" permission; we can't really use
       // background search; so let's un-toggle that so they can re-toggle
       // it to re-probe for permissions
-      chrome.permissions.contains(
-        {
-          permissions: ["tabs"],
-        },
-        (result) => {
-          if (!result) {
-            setSearchBackgroundEnabled(false);
+      const hasTabs = await browser.permissions.contains({
+        permissions: ["tabs"],
+      });
+      if (!hasTabs) {
+        setSearchBackgroundEnabled(false);
 
-            // And since direct messages require background search
-            // to function, let's disable that, too, if background
-            // searches are disabled.
-            setSearchMatchAutoOpen("never");
-          }
-        }
-      );
+        // And since direct messages require background search
+        // to function, let's disable that, too, if background
+        // searches are disabled.
+        setSearchMatchAutoOpen("never");
+      }
     }
 
     handle();
@@ -596,86 +589,70 @@ const Options: React.FunctionComponent<Props> = ({ sandbox }) => {
     setPresets([...presets, ...DefaultSyncSettings.presets]);
   };
 
-  const onToggleBackgroundSearch = (targetStateEnabled: boolean) => {
+  const onToggleBackgroundSearch = async (targetStateEnabled: boolean) => {
     if (targetStateEnabled) {
-      chrome.permissions.request(
-        {
-          permissions: ["tabs"],
-        },
-        (granted) => {
-          if (granted) {
-            setSearchBackgroundEnabled(targetStateEnabled);
-          }
-        }
-      );
+      const granted = await browser.permissions.request({
+        permissions: ["tabs"],
+      });
+      if (granted) {
+        setSearchBackgroundEnabled(targetStateEnabled);
+      }
     } else {
-      chrome.permissions.remove(
-        {
-          permissions: ["tabs"],
-        },
-        () => {
-          setSearchBackgroundEnabled(targetStateEnabled);
-        }
-      );
+      await browser.permissions.remove({
+        permissions: ["tabs"],
+      });
+      setSearchBackgroundEnabled(targetStateEnabled);
     }
   };
 
-  const onChangeHoverEnabled = (checked: boolean) => {
+  const onChangeHoverEnabled = async (checked: boolean) => {
     if (!checked) {
       if (searchMatchAutoOpen === "never") {
-        chrome.permissions.remove(
-          {
-            origins: [`http://*/*`, "https://*/*"],
-          },
-          () => {
-            setHoverEnabled(false);
-          }
-        );
+        await browser.permissions.remove({
+          origins: [`http://*/*`, "https://*/*"],
+        });
+        setHoverEnabled(false);
       } else {
         setHoverEnabled(false);
       }
     } else {
-      chrome.permissions.request(
-        {
-          origins: [`http://*/*`, `https://*/*`],
-        },
-        (granted) => {
-          if (granted) {
-            setHoverEnabled(true);
-          }
-        }
-      );
+      const granted = await browser.permissions.request({
+        origins: [`http://*/*`, `https://*/*`],
+      });
+      if (granted) {
+        setHoverEnabled(true);
+      }
     }
   };
 
-  const onChangeAutoOpen = (value: string) => {
+  const onChangeAutoOpen = async (value: string) => {
     switch (value) {
       case "never":
         if (!hoverEnabled) {
-          chrome.permissions.remove(
-            {
-              origins: [`http://*/*`, "https://*/*"],
-            },
-            () => {
-              setSearchMatchAutoOpen("never");
-            }
-          );
+          await browser.permissions.remove({
+            origins: [`http://*/*`, "https://*/*"],
+          });
+          setSearchMatchAutoOpen("never");
         } else {
           setSearchMatchAutoOpen("never");
         }
         break;
       default:
-        chrome.permissions.request(
-          {
-            origins: [`http://*/*`, `https://*/*`],
-          },
-          (granted) => {
-            if (granted) {
-              setSearchMatchAutoOpen(value as AutoOpenOption);
-            }
-          }
-        );
+        const granted = await browser.permissions.request({
+          origins: [`http://*/*`, `https://*/*`],
+        });
+        if (granted) {
+          setSearchMatchAutoOpen(value as AutoOpenOption);
+        }
         break;
+    }
+  };
+
+  const openShortcuts = () => {
+    if (browserInfo?.name === "firefox") {
+      browser.tabs.create({ url: "about:addons" });
+    } else {
+      browser.tabs.create({ url: "chrome://extensions/shortcuts" });
     }
   };
 
@@ -699,7 +676,7 @@ const Options: React.FunctionComponent<Props> = ({ sandbox }) => {
                 logs,
                 configuration,
               },
-              version: chrome.runtime.getManifest().version,
+              version: browser.runtime.getManifest().version,
               userAgent: window.navigator.userAgent,
             },
             logEntries: logs
@@ -762,8 +739,8 @@ const Options: React.FunctionComponent<Props> = ({ sandbox }) => {
   };
 
   const onExportSettings = async () => {
-    const sync = await getSyncSettings(chrome.storage.sync);
-    const local = await getLocalSettings(chrome.storage.local);
+    const sync = await getSyncSettings(browser.storage.sync);
+    const local = await getLocalSettings(browser.storage.local);
 
     const blob = new Blob([JSON.stringify({ sync, local }, null, 2)], {
       type: "application/json",
@@ -815,10 +792,10 @@ const Options: React.FunctionComponent<Props> = ({ sandbox }) => {
           );
           console.error("Could not parse configuration file!", parsed);
         } else {
-          await chrome.storage.sync.clear();
-          await chrome.storage.sync.set(parsed.sync);
-          await chrome.storage.local.clear();
-          await chrome.storage.local.set(parsed.local);
+          await browser.storage.sync.clear();
+          await browser.storage.sync.set(parsed.sync);
+          await browser.storage.local.clear();
+          await browser.storage.local.set(parsed.local);
           alert("Settings imported successfully!");
           window.location.reload();
         }
@@ -889,7 +866,7 @@ const Options: React.FunctionComponent<Props> = ({ sandbox }) => {
             </div>
           </div>
         </div>
-        {browser && browser.name !== "chrome" && (
+        {browserInfo && browserInfo.name !== "chrome" && (
           <UnsupportedEnvironmentWarning />
         )}
         <div className="option-panel">
@@ -1044,9 +1021,7 @@ const Options: React.FunctionComponent<Props> = ({ sandbox }) => {
                 <a
                   href="#"
                   onClick={(event) => {
-                    chrome.tabs.create({
-                      url: "chrome://extensions/shortcuts",
-                    });
+                    openShortcuts();
                     event.preventDefault();
                   }}
                 >
@@ -1061,9 +1036,7 @@ const Options: React.FunctionComponent<Props> = ({ sandbox }) => {
                 <a
                   href="#"
                   onClick={(event) => {
-                    chrome.tabs.create({
-                      url: "chrome://extensions/shortcuts",
-                    });
+                    openShortcuts();
                     event.preventDefault();
                   }}
                 >

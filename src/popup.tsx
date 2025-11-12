@@ -1,3 +1,4 @@
+import browser from "webextension-polyfill";
 import React, { useEffect, useState } from "react";
 
 import compareVersions from "compare-versions";
@@ -386,7 +387,7 @@ if (!document.getElementById(ROOT_CONTAINER_ID)) {
       let localSettings: ExtensionLocalSettings;
 
       try {
-        localSettings = await getLocalSettings(chrome.storage.local);
+        localSettings = await getLocalSettings(browser.storage.local);
       } catch (e) {
         setStatus({
           severity: "error",
@@ -397,7 +398,7 @@ if (!document.getElementById(ROOT_CONTAINER_ID)) {
       }
 
       try {
-        syncSettings = await getSyncSettings(chrome.storage.sync);
+        syncSettings = await getSyncSettings(browser.storage.sync);
         setPresets(syncSettings.presets);
       } catch (e) {
         setStatus({
@@ -724,7 +725,7 @@ if (!document.getElementById(ROOT_CONTAINER_ID)) {
                           <Button
                             target="_blank"
                             variant="contained"
-                            href={`chrome-extension://${chrome.runtime.id}/options.html`}
+                            href={browser.runtime.getURL("options.html")}
                           >
                             See what's new (opens new window)
                           </Button>
@@ -743,7 +744,7 @@ if (!document.getElementById(ROOT_CONTAINER_ID)) {
                           <Button
                             target="_blank"
                             variant="contained"
-                            href={`chrome-extension://${chrome.runtime.id}/options.html`}
+                            href={browser.runtime.getURL("options.html")}
                           >
                             Go to settings
                           </Button>
@@ -762,7 +763,7 @@ if (!document.getElementById(ROOT_CONTAINER_ID)) {
                         <Button
                           target="_blank"
                           variant="outlined"
-                          href={`chrome-extension://${chrome.runtime.id}/options.html`}
+                          href={browser.runtime.getURL("options.html")}
                         >
                           Go to settings
                         </Button>
@@ -805,7 +806,7 @@ if (!document.getElementById(ROOT_CONTAINER_ID)) {
                         <Button
                           target="_blank"
                           variant="outlined"
-                          href={`chrome-extension://${chrome.runtime.id}/options.html`}
+                          href={browser.runtime.getURL("options.html")}
                         >
                           Go to settings
                         </Button>
@@ -977,7 +978,7 @@ if (!document.getElementById(ROOT_CONTAINER_ID)) {
 
   const sandbox = document.createElement("iframe");
   sandbox.id = "handlebars-sandbox";
-  sandbox.src = chrome.runtime.getURL("handlebars.html");
+  sandbox.src = browser.runtime.getURL("handlebars.html");
   sandbox.hidden = true;
   shadowContainer.appendChild(sandbox);
 
